@@ -193,9 +193,10 @@ def validate_timetable_input(
 
             daily_available = max(0, daily_available)
 
-            for period in group.lunch_break_periods:
-                if period not in set(settings.break_periods):
-                    daily_available -= 1
+            daily_available -= len(
+                set(group.lunch_break_periods)
+                - set(settings.break_periods)
+            )
 
             weekly_available = (
                 max(0, daily_available)

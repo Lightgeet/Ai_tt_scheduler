@@ -9,12 +9,9 @@ A clean, polished, single-page academic interface for:
 - Exporting to CSV and Excel
 """
 
-import importlib
 import io
-import time
 import streamlit as st
 import pandas as pd
-from typing import Callable, cast
 
 from src.models.entities import SchedulingProblem
 from src.models.schedule import Timetable, ScheduledSession
@@ -22,6 +19,7 @@ from src.data.loaders import load_timetable_csv
 from src.data.validation import validate_timetable_input
 from src.csp.sessions import SchedulingSession, expand_sessions
 from src.csp.domains import generate_domains
+from src.services.scheduler import schedule_timetable
 from src.ui.styles import apply_academic_theme
 from src.ui.state import (
     init_session_state,
@@ -32,6 +30,15 @@ from src.ui.state import (
 from src.ui.views.generate import check_algorithm_implementation, ALGORITHMS
 from src.ui.views.validation import check_validator_module, HARD_CONSTRAINTS
 from src.ui.views.export import generate_export_dataframe
+from src.ui.views.about import render_about_page
+from src.ui.views.dashboard import render_dashboard_page
+from src.ui.views.experiments import render_experiments_page
+from src.ui.views.manage_data import render_manage_data_page
+from src.ui.views.timetables import render_timetable_view
+from src.ui.views.upload import render_upload_page
+from src.ui.views.generate import render_generate_page
+from src.ui.views.validation import render_validation_page
+from src.ui.views.export import render_export_page
 
 CSV_TEMPLATE = """record_type,id,name,subject_type,subjects_can_teach,unavailable_slots,maximum_weekly_load,strength,subject_ids,lunch_break_slot,capacity,room_type,working_days,periods_per_day,break_periods,period_duration_minutes
 subject,MAT101,Mathematics,theory,,,,,,,,,,,
@@ -50,11 +57,53 @@ st.set_page_config(
     page_title="Timetable Scheduler",
     page_icon="📅",
     layout="centered",
-    initial_sidebar_state="collapsed",
+    initial_sidebar_state="expanded",
 )
 
 apply_academic_theme()
 init_session_state()
+
+NAVIGATION_OPTIONS = [
+    "Home",
+    "Dashboard",
+    "Upload Dataset",
+    "Manage Data",
+    "Generate Timetable",
+    "Class Timetables",
+    "Teacher Timetables",
+    "Room Timetables",
+    "Constraint Validation",
+    "Experiments",
+    "Export",
+    "About",
+]
+
+if st.session_state.get("nav_selection") not in NAVIGATION_OPTIONS:
+    st.session_state["nav_selection"] = "Home"
+
+selected_page = st.sidebar.radio(
+    "Navigate",
+    NAVIGATION_OPTIONS,
+    key="nav_selection",
+)
+
+page_renderers = {
+    "Dashboard": render_dashboard_page,
+    "Upload Dataset": render_upload_page,
+    "Manage Data": render_manage_data_page,
+    "Generate Timetable": render_generate_page,
+    "Class Timetables": lambda: render_timetable_view("class"),
+    "Teacher Timetables": lambda: render_timetable_view("teacher"),
+    "Room Timetables": lambda: render_timetable_view("room"),
+    "Constraint Validation": render_validation_page,
+    "Experiments": render_experiments_page,
+    "Export": render_export_page,
+    "About": render_about_page,
+}
+
+if selected_page != "Home":
+    page_renderers[selected_page]()
+    st.stop()
 
 # 2. Top-Centered Header
 st.markdown(
@@ -154,7 +203,8 @@ if problem is not None and raw_df is not None:
     with col_btn:
         if st.button("Reset Data", use_container_width=True):
             clear_loaded_dataset()
-            st.rerun()
+            if timetable is not None:
+                st.rerun()
 
     # Compact data preview
     with st.expander("Dataset Preview", expanded=False):
@@ -271,41 +321,27 @@ if generate_clicked:
                 )
             else:
                 with st.spinner(f"Executing {algo_info['name']}..."):
-                    start_time = time.perf_counter()
-                    mod = importlib.import_module(algo_info["module"])
-                    solve_func = getattr(mod, "solve", None) or getattr(mod, "solve_timetable", None)
-                    if not callable(solve_func):
-                        raise RuntimeError(
-                            f"{algo_info['name']} does not expose a callable solve function."
-                        )
-
-                    solve_func = cast(
-                        Callable[
-                            ...,
-                            tuple[Timetable | None, dict[str, object]],
-                        ],
-                        solve_func,
-                    )
-                    timetable, metrics = solve_func(
+                    timetable, metrics = schedule_timetable(
                         problem,
+                        algorithm=algo_info["module"],
                         time_limit=15,
                         max_iterations=5000,
                         seed=42,
                     )
-                    if timetable is not None and not isinstance(timetable, Timetable):
-                        raise TypeError(
-                            "Solver returned an invalid timetable object."
-                        )
-                    runtime = time.perf_counter() - start_time
+                    runtime = metrics.get("runtime_seconds", 0.0)
 
                     result_payload = {
                         "algorithm": algo_info["name"],
-                        "status": "Success" if timetable is not None else "No Solution Found",
+                        "status": metrics.get(
+                            "status",
+                            "Success" if timetable is not None else "No Solution Found",
+                        ),
                         "runtime_seconds": runtime,
                         "scheduled_count": len(timetable.sessions) if timetable else 0,
                         "unscheduled_count": len(sessions) - (len(timetable.sessions) if timetable else 0),
                         "hard_violations": metrics.get("hard_violations", 0) if isinstance(metrics, dict) else 0,
                         "soft_penalty": metrics.get("soft_penalty", 0) if isinstance(metrics, dict) else 0,
+                        "validation_errors": metrics.get("validation_errors", []),
                     }
                     set_timetable_result(timetable, result_payload)
 
@@ -318,6 +354,10 @@ if generate_clicked:
                             """,
                             unsafe_allow_html=True,
                         )
+                    elif result_payload["status"] == "Invalid Solver Result":
+                        st.error("Invalid solver result rejected.")
+                        for issue in result_payload["validation_errors"]:
+                            st.write(f"- {issue}")
                     else:
                         st.markdown(
                             """
@@ -492,8 +532,18 @@ if timetable is not None and problem is not None:
     if validator_func is not None:
         try:
             val_res = validator_func(problem, timetable)
-        except Exception:
+        except Exception as exc:
+            st.error(f"Independent timetable validation failed: {exc}")
             val_res = {}
+
+    if val_res.get("_hard_violations", 0):
+        st.error(
+            f"Independent validation found {val_res['_hard_violations']} hard violation(s)."
+        )
+    if val_res.get("assignment_errors", 0):
+        st.error(
+            f"Assignment integrity/time-range errors: {val_res['assignment_errors']}."
+        )
 
     v_table = []
     for hc in HARD_CONSTRAINTS:

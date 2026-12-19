@@ -43,8 +43,8 @@ HARD_CONSTRAINTS = [
     },
     {
         "id": "H6",
-        "name": "Teacher Availability",
-        "description": "Teachers must not be assigned to time slots marked in their unavailable slots list.",
+        "name": "Teacher Qualification & Availability",
+        "description": "The assigned teacher must exist, be qualified for the subject, and be available.",
         "category": "Instructor Schedule",
     },
     {
@@ -148,7 +148,19 @@ def render_validation_page():
         try:
             validation_results = validator_func(problem, timetable)
         except Exception as exc:
-            st.warning(f"Error running validator: {exc}")
+            st.error(f"Independent timetable validation failed: {exc}")
+
+    if has_active_timetable and validation_results:
+        total_violations = validation_results.get("_hard_violations", 0)
+        if total_violations:
+            st.error(
+                f"This timetable is invalid: {total_violations} hard violation(s) detected."
+            )
+        assignment_errors = validation_results.get("assignment_errors", 0)
+        if assignment_errors:
+            st.error(
+                f"Assignment integrity/time-range errors: {assignment_errors}."
+            )
 
     # Build hard constraint rows
     hard_table_data = []

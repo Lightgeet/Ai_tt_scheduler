@@ -1,12 +1,12 @@
 """Generate Timetable view for algorithm selection, solver configuration, and CSP domain analysis."""
 
 import importlib
-import time
 import streamlit as st
 import pandas as pd
 
 from src.csp.sessions import expand_sessions
 from src.csp.domains import generate_domains
+from src.services.scheduler import schedule_timetable
 from src.ui.state import set_timetable_result
 from src.ui.styles import render_badge
 
@@ -71,7 +71,8 @@ def render_generate_page():
         st.warning("⚠️ No dataset is currently loaded. Please load a dataset first.")
         if st.button("📁 Go to Upload Dataset"):
             st.session_state["nav_selection"] = "Upload Dataset"
-            st.rerun()
+            if timetable is not None:
+                st.rerun()
         return
 
     if val_errors:
@@ -193,32 +194,40 @@ def render_generate_page():
     if st.button(btn_label, type="primary", disabled=not is_available, use_container_width=True):
         if is_available:
             with st.spinner(f"Executing {selected_info['name']}..."):
-                start_time = time.perf_counter()
                 try:
-                    mod = importlib.import_module(selected_info["module"])
-                    solver_func = getattr(mod, "solve", None) or getattr(mod, "solve_timetable", None)
-                    
-                    timetable, metrics = solver_func(
+                    timetable, metrics = schedule_timetable(
                         problem,
+                        algorithm=selected_info["module"],
                         time_limit=time_limit,
                         max_iterations=max_iterations,
                         seed=random_seed,
                     )
-                    elapsed = time.perf_counter() - start_time
+                    elapsed = metrics.get("runtime_seconds", 0.0)
 
                     metrics_dict = {
                         "algorithm": selected_info["name"],
-                        "status": "Success" if timetable is not None else "No Solution Found",
+                        "status": metrics.get(
+                            "status",
+                            "Success" if timetable is not None else "No Solution Found",
+                        ),
                         "runtime_seconds": elapsed,
                         "scheduled_count": len(timetable.sessions) if timetable else 0,
                         "unscheduled_count": len(sessions) - (len(timetable.sessions) if timetable else 0),
                         "hard_violations": metrics.get("hard_violations", 0) if isinstance(metrics, dict) else 0,
                         "soft_penalty": metrics.get("soft_penalty", 0) if isinstance(metrics, dict) else 0,
                         "nodes_expanded": metrics.get("nodes_expanded", 0) if isinstance(metrics, dict) else 0,
+                        "validation_errors": metrics.get("validation_errors", []),
                     }
 
                     set_timetable_result(timetable, metrics_dict)
-                    st.success(f"Timetable generated in {elapsed:.3f} seconds!")
+                    if timetable is not None:
+                        st.success(f"Timetable generated in {elapsed:.3f} seconds!")
+                    elif metrics_dict["status"] == "Invalid Solver Result":
+                        st.error("Invalid solver result rejected.")
+                        for issue in metrics_dict["validation_errors"]:
+                            st.write(f"- {issue}")
+                    else:
+                        st.error(metrics_dict["status"])
                     st.rerun()
 
                 except Exception as exc:
