@@ -71,8 +71,7 @@ def render_generate_page():
         st.warning("⚠️ No dataset is currently loaded. Please load a dataset first.")
         if st.button("📁 Go to Upload Dataset"):
             st.session_state["nav_selection"] = "Upload Dataset"
-            if timetable is not None:
-                st.rerun()
+            st.rerun()
         return
 
     if val_errors:
@@ -210,12 +209,21 @@ def render_generate_page():
                             "status",
                             "Success" if timetable is not None else "No Solution Found",
                         ),
+                        "search_termination": metrics.get(
+                            "search_termination",
+                            metrics.get("status", "Unknown"),
+                        ),
                         "runtime_seconds": elapsed,
                         "scheduled_count": len(timetable.sessions) if timetable else 0,
                         "unscheduled_count": len(sessions) - (len(timetable.sessions) if timetable else 0),
                         "hard_violations": metrics.get("hard_violations", 0) if isinstance(metrics, dict) else 0,
                         "soft_penalty": metrics.get("soft_penalty", 0) if isinstance(metrics, dict) else 0,
-                        "nodes_expanded": metrics.get("nodes_expanded", 0) if isinstance(metrics, dict) else 0,
+                        "total_cost": metrics.get("total_cost", 0) if isinstance(metrics, dict) else 0,
+                        "search_effort": metrics.get(
+                            "nodes_expanded",
+                            metrics.get("iterations", 0),
+                        ) if isinstance(metrics, dict) else 0,
+                        "validation": metrics.get("validation", {}),
                         "validation_errors": metrics.get("validation_errors", []),
                     }
 
@@ -232,3 +240,23 @@ def render_generate_page():
 
                 except Exception as exc:
                     st.error(f"Solver encountered an error during execution: {exc}")
+
+    result = st.session_state.get("generation_result")
+    if result:
+        st.subheader("Latest Generation Result")
+        st.caption(f"Status: {result.get('status', 'Unknown')}")
+        if result.get("search_termination") == "Timeout" and result.get("status") == "Success":
+            st.info(
+                "A valid schedule was found, but search stopped at the time limit; "
+                "further soft-score optimization was interrupted."
+            )
+        columns = st.columns(5)
+        values = [
+            ("Runtime (s)", f"{result.get('runtime_seconds', 0):.3f}"),
+            ("Search effort", result.get("search_effort", 0)),
+            ("Hard violations", result.get("hard_violations", 0)),
+            ("Soft penalty", result.get("soft_penalty", 0)),
+            ("Total cost", result.get("total_cost", 0)),
+        ]
+        for column, (label, value) in zip(columns, values):
+            column.metric(label, value)

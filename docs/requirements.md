@@ -1,72 +1,86 @@
-# Project Requirements
+# Project Requirements and Implemented Behavior
 
-## 1. Problem Statement
-Develop an AI-based timetable scheduler that automatically assigns lectures and laboratory sessions to teachers, classes, rooms, and time slots without violating hard constraints. Compare search algorithms using common datasets and evaluation metrics.
+## Functional requirements
 
-## 2. Functional Requirements
-- **FR-01:** Accept input through forms, CSV, or JSON.
-- **FR-02:** Validate input data and references.
-- **FR-03:** Generate timetables using the selected algorithm.
-- **FR-04:** Enforce hard constraints and evaluate soft constraints.
-- **FR-05:** Independently validate every generated timetable.
-- **FR-06:** Support Backtracking, Heuristic Backtracking, and Min-Conflicts.
-- **FR-07:** Display timetables by class, teacher, and room.
-- **FR-08:** Report runtime, search effort, violations, and soft penalty.
-- **FR-09:** Export timetables to CSV or Excel.
-- **FR-10:** Allow manual edits with immediate conflict checking.
-- **FR-11:** Report infeasibility, timeouts, and failed searches clearly.
+- Load timetable data from the project CSV schema; validate references and
+  report actionable input errors.
+- Generate schedules using plain Backtracking, heuristic Backtracking, and
+  Min-Conflicts.
+- Independently validate every returned schedule; never accept an invalid
+  result as successful.
+- Display schedules by class, teacher, and room.
+- Report runtime, search effort, hard violations, soft penalty, and total cost.
+- Support safe manual session moves: validate the whole candidate schedule and
+  apply it only when no hard constraints are violated.
+- Export schedules as CSV and Excel.
+- Report failed searches and timeouts with their actual status.
+- Run reproducible experiments on the bundled small and large datasets and save
+  per-trial metrics, summaries, and Min-Conflicts cost histories.
 
-## 3. Input Data
-- **Subjects:** code, name, weekly hours, type (theory/lab).
-- **Teachers:** name, qualified subjects, unavailable slots, maximum weekly load.
-- **Classes/Batches:** name, student strength, subjects, lunch-break slot.
-- **Rooms:** name, capacity, type (classroom/lab).
-- **Time structure:** working days, periods per day, break periods.
+## Bundled datasets
 
-## 4. Hard Constraints
-- **H1:** A teacher cannot teach two sessions simultaneously.
-- **H2:** A class cannot attend two sessions simultaneously.
-- **H3:** A room cannot host two sessions simultaneously.
-- **H4:** Room capacity must accommodate the class.
-- **H5:** Lab sessions must use lab rooms; theory sessions must use classrooms.
-- **H6:** Teachers must not be scheduled during unavailable slots.
-- **H7:** Each subject must receive exactly its required weekly hours.
-- **H8:** Teacher workload must not exceed the maximum weekly load.
-- **H9:** No class may have a session during its assigned lunch break.
+The small dataset contains 3 student groups, 6 teachers, 4 rooms, and a
+five-day, six-period week. The large dataset contains 8 student groups,
+15 teachers, 8 rooms, and a five-day, seven-period week. Automated tests load
+both files and check their minimum counts, time structures, and input
+validation.
 
-## 5. Soft Constraints
-Implement at least three:
-- **S1:** Minimize gaps and free periods in a class timetable.
-- **S2:** Spread subject sessions across different days.
-- **S3:** Schedule laboratory sessions in consecutive periods.
-- **S4:** Respect teacher preferences, such as avoiding first-period classes.
-- **S5:** Avoid more than two consecutive lectures for a teacher.
+The CSV schema is documented by the downloadable template in the application.
+Input records include subjects, teachers, student groups, rooms, and time
+settings. Session duration is represented explicitly, allowing a lab to occupy
+multiple consecutive periods as one scheduled block.
 
-## 6. Problem Formulation
-Each variable represents an individual required teaching session. Its domain contains feasible day, period, and room combinations. Teacher assignment may be fixed using a subject-teacher mapping.
+## Hard constraints
 
-Hard constraints restrict feasible assignments. Soft constraints determine timetable quality.
+The independent validator checks:
 
-Recommended cost function:
+- **H1:** A teacher cannot teach overlapping sessions.
+- **H2:** A student group cannot attend overlapping sessions.
+- **H3:** A room cannot host overlapping sessions.
+- **H4:** Room capacity must cover group strength.
+- **H5:** The room type must match theory/lab requirements.
+- **H6:** Teachers must be qualified and available.
+- **H7:** Required weekly session counts and durations must match.
+- **H8:** Teacher weekly load must not exceed its limit.
+- **H9:** Student groups must not be scheduled during their lunch periods.
 
-`Cost = 1000 × hard violations + soft penalties`
+The validator also detects invalid references, duplicate or missing sessions,
+invalid days, and out-of-range periods. A result is accepted only when the
+aggregate hard-violation count is zero.
 
-A timetable is valid only when its hard-constraint violation count is zero.
+## Soft evaluation
 
-## 7. Algorithms
-1. Plain Backtracking as the baseline.
-2. Heuristic Backtracking with at least three improvements, preferably MRV, Forward Checking, and Degree Heuristic.
-3. Min-Conflicts with an initial assignment strategy, conflicted-variable selection, tie-breaking, iteration limit, and plateau escape.
+The implementation reports:
 
-Optional bonus algorithms are Simulated Annealing and Hybrid Backtracking + SA.
+- **S1:** Gaps in a group's daily timetable, excluding configured break and
+  lunch periods.
+- **S2:** Penalties for required theory sessions that are not spread across
+  separate days.
+- **S3:** Labs are represented as one multi-period session, which makes the
+  periods consecutive by construction. A separate S3 score is not currently
+  reported.
+- **S4:** Penalty for a session beginning in the first period.
+- **S5:** Penalty for teacher streaks longer than two consecutive periods.
 
-The `python-constraint` package may be used as a cross-check but not as the main solver.
+The objective is `1000 × hard violations + soft penalty`. The validator, not
+the solver's internal bookkeeping, determines the final score and validity.
 
-## 8. Acceptance Criteria
-- Both required datasets can be loaded and validated.
-- Solvers return results in a common format.
-- Every result is independently checked.
-- Valid timetables have zero hard violations.
-- Timetables can be viewed and exported.
-- Experiments record reproducible metrics.
-- Errors and infeasible problems are reported clearly.
+## Solvers and experiment protocol
+
+1. **Plain Backtracking:** Chronological depth-first assignment.
+2. **Heuristic Backtracking:** MRV variable selection, Degree tie-breaking,
+   LCV value ordering, and forward checking.
+3. **Min-Conflicts:** Seeded complete initial assignment, conflicted-variable
+   selection, tie-breaking, random walk, and plateau restart.
+
+The standard comparison runs ten seeds (42–51) per solver and dataset, with a
+consistent 15-second time limit. Every attempt, including unsuccessful runs,
+is recorded. Runtime, search effort, status, schedule completeness, hard
+violations, soft penalty, total cost, and seed are saved. Min-Conflicts
+iteration costs are stored for convergence plots.
+
+## Verification
+
+Run the full test suite with `python -m pytest -q`. Run the standard benchmark
+with `python benchmark.py`. Results must be generated from actual runs; no
+sample or illustrative values are substituted for experimental measurements.

@@ -19,12 +19,20 @@ def compute_metrics(problem, timetable, runtime_seconds=0.0, search_effort=0):
             "runtime_seconds": runtime_seconds,
             "hard_violations": 0,
             "soft_penalty": 0,
+            "total_cost": None,
             "search_effort": search_effort,
         }
+    from src.evaluation.validator import validate_timetable
+
+    validation = validate_timetable(problem, timetable)
+    hard_violations = validation["_hard_violations"]
+    soft_penalty = validation["_soft_penalty"]
     return {
-        "status": "Success",
+        "status": "Success" if hard_violations == 0 else "Invalid Solver Result",
         "runtime_seconds": runtime_seconds,
-        "hard_violations": calculate_hard_violations(problem, timetable),
-        "soft_penalty": calculate_soft_penalty(problem, timetable),
+        "hard_violations": hard_violations,
+        "soft_penalty": soft_penalty,
+        "total_cost": validation["_total_cost"],
         "search_effort": search_effort,
+        "validation": validation,
     }

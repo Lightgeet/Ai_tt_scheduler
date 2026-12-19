@@ -11,7 +11,12 @@ from src.ui.state import set_loaded_dataset, clear_loaded_dataset
 from src.ui.styles import render_badge
 
 
-SAMPLE_CSV_PATH = Path("tests/fixtures/test_input.csv")
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+SAMPLE_DATASETS = {
+    "Small": PROJECT_ROOT / "data" / "small" / "small_dataset.csv",
+    "Large": PROJECT_ROOT / "data" / "large" / "large_dataset.csv",
+}
+SAMPLE_CSV_PATH = PROJECT_ROOT / "tests" / "fixtures" / "test_input.csv"
 
 CSV_TEMPLATE = """record_type,id,name,subject_type,subjects_can_teach,unavailable_slots,maximum_weekly_load,strength,subject_ids,lunch_break_slot,capacity,room_type,working_days,periods_per_day,break_periods,period_duration_minutes
 subject,MAT101,Mathematics,theory,,,,,,,,,,,
@@ -37,11 +42,11 @@ def render_upload_page():
         unsafe_allow_html=True,
     )
 
-    # 1. Action buttons: Upload or Load Sample Fixture
+    # 1. Action buttons: upload or load a verified sample dataset.
     col_u1, col_u2 = st.columns([3, 2])
 
     uploaded_file = None
-    use_sample = False
+    selected_sample = None
 
     with col_u1:
         uploaded_file = st.file_uploader(
@@ -51,12 +56,25 @@ def render_upload_page():
         )
 
     with col_u2:
-        st.markdown("**Quick Test with Sample Data:**")
+        st.markdown("**Load a Sample Dataset:**")
+        for dataset_name, dataset_path in SAMPLE_DATASETS.items():
+            if dataset_path.exists():
+                if st.button(
+                    f"Load {dataset_name} Dataset",
+                    key=f"load_sample_{dataset_name.lower()}",
+                    use_container_width=True,
+                ):
+                    selected_sample = (dataset_name, dataset_path)
+            else:
+                st.caption(f"{dataset_name} dataset is missing: {dataset_path.name}")
+
         if SAMPLE_CSV_PATH.exists():
-            if st.button("📥 Load Built-in Test Dataset (`test_input.csv`)", use_container_width=True):
-                use_sample = True
-        else:
-            st.caption("Sample fixture file not found in tests/fixtures.")
+            if st.button(
+                "Load Minimal Test Fixture",
+                key="load_minimal_fixture",
+                use_container_width=True,
+            ):
+                selected_sample = ("Minimal Test Fixture", SAMPLE_CSV_PATH)
 
         st.download_button(
             label="📄 Download CSV Schema Template",
@@ -73,10 +91,11 @@ def render_upload_page():
     if uploaded_file is not None:
         data_source = uploaded_file
         source_name = uploaded_file.name
-    elif use_sample and SAMPLE_CSV_PATH.exists():
-        with open(SAMPLE_CSV_PATH, "rb") as f:
+    elif selected_sample is not None:
+        source_name, source_path = selected_sample
+        with open(source_path, "rb") as f:
             data_source = io.BytesIO(f.read())
-        source_name = "test_input.csv (Built-in Test Fixture)"
+        source_name = f"{source_name} ({source_path.name})"
 
     # Process ingestion if data source is provided
     if data_source is not None:

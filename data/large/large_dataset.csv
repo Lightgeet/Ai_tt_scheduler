@@ -1,0 +1,39 @@
+record_type,id,name,subject_type,subjects_can_teach,unavailable_slots,maximum_weekly_load,strength,subject_ids,lunch_break_slot,capacity,room_type,working_days,periods_per_day,break_periods,period_duration_minutes
+subject,MAT201,Applied Mathematics,theory
+subject,PHY201,Physics,theory
+subject,ENG201,Technical English,theory
+subject,CS201,Computer Science,theory
+subject,LAB201,Computing Laboratory,lab
+teacher,T01,Mathematics Faculty 1,,MAT201,Monday_P1,20
+teacher,T02,Mathematics Faculty 2,,MAT201,Tuesday_P1,20
+teacher,T03,Mathematics Faculty 3,,MAT201,Wednesday_P1,20
+teacher,T04,Physics Faculty 1,,PHY201,Monday_P2,20
+teacher,T05,Physics Faculty 2,,PHY201,Tuesday_P2,20
+teacher,T06,Physics Faculty 3,,PHY201,Wednesday_P2,20
+teacher,T07,English Faculty 1,,ENG201,Monday_P3,20
+teacher,T08,English Faculty 2,,ENG201,Tuesday_P3,20
+teacher,T09,English Faculty 3,,ENG201,Wednesday_P3,20
+teacher,T10,Computer Science Faculty 1,,CS201,Monday_P1,20
+teacher,T11,Computer Science Faculty 2,,CS201,Tuesday_P1,20
+teacher,T12,Computer Science Faculty 3,,CS201,Wednesday_P1,20
+teacher,T13,Lab Faculty 1,,LAB201,Monday_P2,20
+teacher,T14,Lab Faculty 2,,LAB201,Tuesday_P2,20
+teacher,T15,Lab Faculty 3,,LAB201,Wednesday_P2,20
+class,C01,Computing Cohort A,,,,,32,MAT201:2;PHY201:2;ENG201:2;CS201:2;LAB201:1:2,P7
+class,C02,Computing Cohort B,,,,,34,MAT201:2;PHY201:2;ENG201:2;CS201:2;LAB201:1:2,P7
+class,C03,Computing Cohort C,,,,,36,MAT201:2;PHY201:2;ENG201:2;CS201:2;LAB201:1:2,P7
+class,C04,Computing Cohort D,,,,,38,MAT201:2;PHY201:2;ENG201:2;CS201:2;LAB201:1:2,P7
+class,C05,Computing Cohort E,,,,,40,MAT201:2;PHY201:2;ENG201:2;CS201:2;LAB201:1:2,P7
+class,C06,Computing Cohort F,,,,,42,MAT201:2;PHY201:2;ENG201:2;CS201:2;LAB201:1:2,P7
+class,C07,Computing Cohort G,,,,,44,MAT201:2;PHY201:2;ENG201:2;CS201:2;LAB201:1:2,P7
+class,C08,Computing Cohort H,,,,,46,MAT201:2;PHY201:2;ENG201:2;CS201:2;LAB201:1:2,P7
+room,R01,Academic Block Room 1,,,,,,,,55,classroom
+room,R02,Academic Block Room 2,,,,,,,,55,classroom
+room,R03,Academic Block Room 3,,,,,,,,55,classroom
+room,R04,Academic Block Room 4,,,,,,,,55,classroom
+room,R05,Academic Block Room 5,,,,,,,,55,classroom
+room,R06,Academic Block Room 6,,,,,,,,55,classroom
+room,R07,Academic Block Room 7,,,,,,,,55,classroom
+room,L01,Computing Lab 1,,,,,,,,55,lab
+room,L02,Computing Lab 2,,,,,,,,55,lab
+settings,S01,Large Dataset Settings,,,,,,,,,,Monday;Tuesday;Wednesday;Thursday;Friday,7,P4,50

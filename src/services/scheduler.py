@@ -45,6 +45,7 @@ def schedule_timetable(problem, algorithm="src.solvers.backtracking", time_limit
     metrics["validation"] = validation
     metrics["hard_violations"] = validation["_hard_violations"]
     metrics["soft_penalty"] = validation["_soft_penalty"]
+    metrics["total_cost"] = validation["_total_cost"]
     if validation["_hard_violations"]:
         metrics["status"] = "Invalid Solver Result"
         metrics["validation_errors"] = [

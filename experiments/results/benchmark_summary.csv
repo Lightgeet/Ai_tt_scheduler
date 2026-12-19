@@ -1,0 +1,7 @@
+dataset,algorithm,trials,successes,success_rate,mean_runtime_seconds,runtime_stdev_seconds,mean_soft_penalty
+small,Plain Backtracking,10,10,1.0,0.0022719799977494403,0.00025870775653172453,14.0
+small,Heuristic Backtracking (MRV + Degree + FC),10,10,1.0,0.03181911999417934,0.0033058209358591576,14.0
+small,Min-Conflicts,10,10,1.0,0.5683998100081226,0.3502896466085289,0.0
+large,Plain Backtracking,10,10,1.0,0.04562327999738045,0.005588048499110005,52.0
+large,Heuristic Backtracking (MRV + Degree + FC),10,10,1.0,1.708809040003689,0.023082657424542602,40.0
+large,Min-Conflicts,10,10,1.0,15.00155213000544,0.0001245082568562585,4.1

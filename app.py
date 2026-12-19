@@ -1,6 +1,6 @@
 """Timetable Scheduler - Streamlit Application.
 
-A clean, polished, single-page academic interface for:
+A clean, polished academic interface for:
 - Uploading CSV datasets and downloading templates
 - Selecting scheduling algorithms
 - Generating conflict-free timetables
@@ -39,6 +39,7 @@ from src.ui.views.upload import render_upload_page
 from src.ui.views.generate import render_generate_page
 from src.ui.views.validation import render_validation_page
 from src.ui.views.export import render_export_page
+from src.ui.views.manual_edit import render_manual_edit_page
 
 CSV_TEMPLATE = """record_type,id,name,subject_type,subjects_can_teach,unavailable_slots,maximum_weekly_load,strength,subject_ids,lunch_break_slot,capacity,room_type,working_days,periods_per_day,break_periods,period_duration_minutes
 subject,MAT101,Mathematics,theory,,,,,,,,,,,
@@ -69,6 +70,7 @@ NAVIGATION_OPTIONS = [
     "Upload Dataset",
     "Manage Data",
     "Generate Timetable",
+    "Manual Timetable Editor",
     "Class Timetables",
     "Teacher Timetables",
     "Room Timetables",
@@ -92,6 +94,7 @@ page_renderers = {
     "Upload Dataset": render_upload_page,
     "Manage Data": render_manage_data_page,
     "Generate Timetable": render_generate_page,
+    "Manual Timetable Editor": render_manual_edit_page,
     "Class Timetables": lambda: render_timetable_view("class"),
     "Teacher Timetables": lambda: render_timetable_view("teacher"),
     "Room Timetables": lambda: render_timetable_view("room"),
@@ -341,6 +344,12 @@ if generate_clicked:
                         "unscheduled_count": len(sessions) - (len(timetable.sessions) if timetable else 0),
                         "hard_violations": metrics.get("hard_violations", 0) if isinstance(metrics, dict) else 0,
                         "soft_penalty": metrics.get("soft_penalty", 0) if isinstance(metrics, dict) else 0,
+                        "total_cost": metrics.get("total_cost", 0) if isinstance(metrics, dict) else 0,
+                        "search_effort": metrics.get(
+                            "nodes_expanded",
+                            metrics.get("iterations", 0),
+                        ) if isinstance(metrics, dict) else 0,
+                        "validation": metrics.get("validation", {}),
                         "validation_errors": metrics.get("validation_errors", []),
                     }
                     set_timetable_result(timetable, result_payload)
@@ -387,6 +396,19 @@ timetable: Timetable | None = st.session_state.get("generated_timetable")
 if timetable is not None and problem is not None:
     st.markdown("<hr>", unsafe_allow_html=True)
     st.markdown('<div class="section-header">Generated Timetable</div>', unsafe_allow_html=True)
+
+    result = st.session_state.get("generation_result") or {}
+    metric_columns = st.columns(6)
+    metric_values = [
+        ("Algorithm", result.get("algorithm", "Unknown")),
+        ("Runtime (s)", f"{result.get('runtime_seconds', 0):.3f}"),
+        ("Search effort", result.get("search_effort", 0)),
+        ("Hard violations", result.get("hard_violations", 0)),
+        ("Soft penalty", result.get("soft_penalty", 0)),
+        ("Total cost", result.get("total_cost", 0)),
+    ]
+    for column, (label, value) in zip(metric_columns, metric_values):
+        column.metric(label, value)
 
     subjects_map = {s.id: s.name for s in problem.subjects}
     teachers_map = {t.id: t.name for t in problem.teachers}

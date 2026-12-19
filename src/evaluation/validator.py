@@ -17,7 +17,10 @@ def _overlap(first, second) -> bool:
     )
 
 
-def _soft_constraint_scores(problem: SchedulingProblem, timetable: Timetable):
+def calculate_soft_constraint_penalties(
+    problem: SchedulingProblem,
+    timetable: Timetable,
+) -> dict[str, int]:
     scores = {f"S{index}": 0 for index in range(1, 6)}
 
     for group in problem.student_groups:
@@ -50,7 +53,11 @@ def _soft_constraint_scores(problem: SchedulingProblem, timetable: Timetable):
             requirement.subject_id: requirement
             for requirement in group.subject_requirements
         }
+        subjects_by_id = {subject.id: subject for subject in problem.subjects}
         for subject_id, requirement in requirements.items():
+            subject = subjects_by_id.get(subject_id)
+            if subject is not None and subject.subject_type.strip().lower() == "lab":
+                continue
             subject_sessions = [
                 session for session in group_sessions
                 if session.subject_id == subject_id
@@ -231,11 +238,12 @@ def validate_timetable(problem: SchedulingProblem, timetable: Timetable):
         for constraint_id, count in counts.items()
     }
     result["assignment_errors"] = assignment_errors
-    result.update(_soft_constraint_scores(problem, timetable))
+    result.update(calculate_soft_constraint_penalties(problem, timetable))
     result["_hard_violations"] = hard_total
     result["_soft_penalty"] = sum(
         result[f"S{index}"] for index in range(1, 6)
     )
+    result["_total_cost"] = 1000 * hard_total + result["_soft_penalty"]
     return result
 
 

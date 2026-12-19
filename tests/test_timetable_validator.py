@@ -14,6 +14,7 @@ from src.models.entities import (
 )
 from src.models.schedule import Assignment, ScheduledSession, Timetable
 from src.services.scheduler import schedule_timetable
+from src.services.timetable_editor import apply_session_move
 
 
 @pytest.fixture
@@ -241,3 +242,31 @@ def test_scheduler_rejects_invalid_solver_output(problem, timetable, monkeypatch
     assert metrics["status"] == "Invalid Solver Result"
     assert metrics["hard_violations"] > 0
     assert metrics["validation_errors"]
+
+
+def test_manual_move_applies_only_when_hard_constraints_pass(problem, timetable):
+    moved, validation = apply_session_move(
+        problem,
+        timetable,
+        "C1_MAT101_S1",
+        "Monday",
+        2,
+    )
+
+    assert moved is not None
+    assert moved.sessions[0].assignment.start_period == 2
+    assert timetable.sessions[0].assignment.start_period == 1
+    assert validation["_hard_violations"] == 0
+
+
+def test_manual_move_rejects_group_conflict(problem, timetable):
+    moved, validation = apply_session_move(
+        problem,
+        timetable,
+        "C1_MAT101_S1",
+        "Tuesday",
+        1,
+    )
+
+    assert moved is None
+    assert validation["H2"]["violations"] > 0
